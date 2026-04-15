@@ -1,0 +1,98 @@
+{
+  "theme": "Light",
+  "archetype": "1 (Organic & Earthy)",
+  "colors": {
+    "primary": "#FF6B35",
+    "secondary": "#2EC4B6",
+    "background": "#FFF8F0",
+    "surface": "#FFFFFF",
+    "text_primary": "#1A1A2E",
+    "text_secondary": "#4A4A68",
+    "border": "#E5E0D8",
+    "success": "#2EC4B6",
+    "warning": "#FFB703",
+    "error": "#E63946"
+  },
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "DM Sans",
+    "scale": {
+      "h1": "text-4xl font-bold tracking-tight",
+      "h2": "text-3xl font-semibold tracking-tight",
+      "h3": "text-2xl font-medium",
+      "h4": "text-xl font-medium",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm text-[#4A4A68]",
+      "caption": "text-xs uppercase tracking-widest text-[#4A4A68]"
+    }
+  },
+  "spacing_and_layout": {
+    "container_padding": "px-6 py-8",
+    "section_gap": "gap-8",
+    "element_gap": "gap-4",
+    "border_radius": {
+      "small": "rounded-md",
+      "medium": "rounded-xl",
+      "large": "rounded-2xl",
+      "full": "rounded-full"
+    },
+    "shadows": {
+      "card": "shadow-[0_8px_24px_rgba(26,26,46,0.06)]",
+      "floating": "shadow-[0_12px_32px_rgba(255,107,53,0.15)]"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#FF6B35] flex flex-row items-center justify-center rounded-xl py-4 px-6 active:opacity-80",
+      "primary_text": "text-white font-medium text-lg",
+      "secondary": "bg-[#2EC4B6] flex flex-row items-center justify-center rounded-xl py-4 px-6 active:opacity-80",
+      "secondary_text": "text-white font-medium text-lg",
+      "outline": "bg-transparent border-2 border-[#E5E0D8] flex flex-row items-center justify-center rounded-xl py-4 px-6 active:bg-[#F5F0E8]",
+      "outline_text": "text-[#1A1A2E] font-medium text-lg"
+    },
+    "cards": {
+      "recipe_card": "bg-white rounded-2xl overflow-hidden shadow-[0_8px_24px_rgba(26,26,46,0.06)] border border-[#E5E0D8]",
+      "category_pill": "bg-white border border-[#E5E0D8] rounded-full px-5 py-2 flex flex-row items-center gap-2 shadow-sm"
+    },
+    "inputs": {
+      "text_field": "bg-white border border-[#E5E0D8] rounded-xl px-4 py-4 text-base text-[#1A1A2E]",
+      "text_field_focused": "border-[#FF6B35]"
+    }
+  },
+  "motion_and_interactions": {
+    "active_opacity": 0.8,
+    "list_animation": "Staggered fade-in on mount",
+    "screen_transition": "Slide from right (standard mobile behavior)"
+  },
+  "icons": {
+    "library": "lucide-react-native",
+    "style": "stroke-width: 2, rounded edges"
+  },
+  "media": {
+    "onboarding": {
+      "background_spices": "https://images.unsplash.com/photo-1705173730552-57983dc7e515?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NjZ8MHwxfHNlYXJjaHwyfHxzcGljZXMlMjBjb29raW5nJTIwYmFja2dyb3VuZCUyMHdhcm18ZW58MHx8fHwxNzc2MjczMTEwfDA&ixlib=rb-4.1.0&q=85",
+      "culinary_discovery": "https://images.unsplash.com/photo-1765118527220-da9c7a560b13?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2Mzl8MHwxfHNlYXJjaHwxfHxjdWxpbmFyeSUyMGRpc2NvdmVyeXxlbnwwfHx8fDE3NzYyNzMxMTB8MA&ixlib=rb-4.1.0&q=85"
+    },
+    "countries": {
+      "haiti": "https://images.unsplash.com/photo-1702827482755-cb3c3fdef0c7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwyfHxoYWl0aWFuJTIwZm9vZHxlbnwwfHx8fDE3NzYyNzMxMTB8MA&ixlib=rb-4.1.0&q=85",
+      "jamaica": "https://images.unsplash.com/photo-1592415162645-c055a337b613?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzV8MHwxfHNlYXJjaHw0fHxqYW1haWNhbiUyMGplcmslMjBjaGlja2VufGVufDB8fHx8MTc3NjI3MzExMHww&ixlib=rb-4.1.0&q=85",
+      "mexico": "https://images.unsplash.com/photo-1768967145720-1eae9fe6ecb7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwxfHxkZWxpY2lvdXMlMjBtZXhpY2FuJTIwdGFjb3N8ZW58MHx8fHwxNzc2MjczMDkwfDA&ixlib=rb-4.1.0&q=85",
+      "italy": "https://images.unsplash.com/photo-1739986908527-cef1d0d303c9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNDR8MHwxfHNlYXJjaHwyfHxhdXRoZW50aWMlMjBpdGFsaWFuJTIwcGFzdGF8ZW58MHx8fHwxNzc2MjczMDkwfDA&ixlib=rb-4.1.0&q=85",
+      "japan": "https://images.unsplash.com/photo-1770164520620-a5612325635b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHw0fHxqYXBhbmVzZSUyMHN1c2hpJTIwcGxhdHRlcnxlbnwwfHx8fDE3NzYyNzMwOTB8MA&ixlib=rb-4.1.0&q=85"
+    },
+    "dishes": {
+      "griot": "https://images.unsplash.com/photo-1600015835779-c6b36ddeac1f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwxfHxoYWl0aWFuJTIwZm9vZHxlbnwwfHx8fDE3NzYyNzMxMTB8MA&ixlib=rb-4.1.0&q=85"
+    }
+  },
+  "testing": {
+    "test_id_attribute": "testID"
+  },
+  "instructions_to_main_agent": [
+    "This is a React Native Expo application. Use NativeWind for styling with Tailwind utility classes.",
+    "Ensure safe area contexts are applied to the main layouts (SafeAreaView) to respect device notches.",
+    "For the custom fonts 'Outfit' and 'DM Sans', use expo-font to load them correctly, and map them to standard NativeWind font-family utility classes in tailwind.config.js.",
+    "Apply `testID` (React Native equivalent of data-testid) to all touchables, inputs, and interactive components for testing.",
+    "Use the provided colors exactly as specified. Do not introduce raw Hex values in components; configure them in tailwind.config.js as primary, secondary, background, surface, etc.",
+    "Follow the Archetype 1 (Organic & Earthy) vibe: no harsh shadows, use the specified soft card shadows. Surfaces should feel tactile and warm."
+  ]
+}
