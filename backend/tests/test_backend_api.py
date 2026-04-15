@@ -1,6 +1,6 @@
 """
 Backend API tests for SavèMond
-Tests: Auth, Countries, Dishes, Likes, Favorites, Submissions, Profile
+Tests: Auth, Countries, Dishes, Likes, Favorites, Submissions, Profile, Comments, Ratings, Badges, Notifications
 """
 import pytest
 import requests
@@ -414,3 +414,310 @@ class TestProfile:
         data = response.json()
         assert data["user"]["name"] == "Updated Test User", "Profile update not persisted"
         print(f"✓ Profile update persisted")
+
+
+
+class TestComments:
+    """Comments endpoint tests - Phase 2"""
+
+    def test_add_comment_to_dish(self, api_client, test_user_token):
+        """Test POST /api/dishes/{id}/comments"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        # Get a dish
+        response = api_client.get(f"{BASE_URL}/api/dishes")
+        dishes = response.json()["dishes"]
+        
+        if dishes:
+            dish_id = dishes[0]["id"]
+            
+            # Add comment
+            comment_data = {"text": "TEST_Great recipe! Very delicious."}
+            response = api_client.post(
+                f"{BASE_URL}/api/dishes/{dish_id}/comments",
+                json=comment_data,
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200, f"Add comment failed: {response.text}"
+            
+            data = response.json()
+            assert "comment" in data
+            comment = data["comment"]
+            assert comment["text"] == "TEST_Great recipe! Very delicious."
+            assert comment["dish_id"] == dish_id
+            assert "id" in comment
+            assert "user_name" in comment
+            assert "created_at" in comment
+            print(f"✓ POST /api/dishes/{dish_id}/comments successful: {comment['id']}")
+            
+            # Verify comment persisted - GET to check
+            response = api_client.get(f"{BASE_URL}/api/dishes/{dish_id}/comments")
+            assert response.status_code == 200
+            data = response.json()
+            assert "comments" in data
+            assert "total" in data
+            assert data["total"] > 0, "Comment not persisted"
+            print(f"✓ Comment persisted: {data['total']} total comments")
+            
+            return comment["id"]
+
+    def test_get_dish_comments(self, api_client):
+        """Test GET /api/dishes/{id}/comments"""
+        # Get a dish
+        response = api_client.get(f"{BASE_URL}/api/dishes")
+        dishes = response.json()["dishes"]
+        
+        if dishes:
+            dish_id = dishes[0]["id"]
+            
+            response = api_client.get(f"{BASE_URL}/api/dishes/{dish_id}/comments")
+            assert response.status_code == 200, f"GET comments failed: {response.text}"
+            
+            data = response.json()
+            assert "comments" in data
+            assert "total" in data
+            assert isinstance(data["comments"], list)
+            assert isinstance(data["total"], int)
+            
+            # Verify comment structure if any exist
+            if data["comments"]:
+                comment = data["comments"][0]
+                assert "id" in comment
+                assert "text" in comment
+                assert "user_name" in comment
+                assert "created_at" in comment
+            
+            print(f"✓ GET /api/dishes/{dish_id}/comments successful: {data['total']} comments")
+
+    def test_delete_own_comment(self, api_client, test_user_token):
+        """Test DELETE /api/comments/{id}"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        # Get a dish and add a comment first
+        response = api_client.get(f"{BASE_URL}/api/dishes")
+        dishes = response.json()["dishes"]
+        
+        if dishes:
+            dish_id = dishes[0]["id"]
+            
+            # Add comment
+            comment_data = {"text": "TEST_Comment to delete"}
+            response = api_client.post(
+                f"{BASE_URL}/api/dishes/{dish_id}/comments",
+                json=comment_data,
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200
+            comment_id = response.json()["comment"]["id"]
+            
+            # Delete comment
+            response = api_client.delete(
+                f"{BASE_URL}/api/comments/{comment_id}",
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200, f"Delete comment failed: {response.text}"
+            
+            data = response.json()
+            assert data.get("deleted") == True
+            print(f"✓ DELETE /api/comments/{comment_id} successful")
+
+
+class TestRatings:
+    """Ratings endpoint tests - Phase 2"""
+
+    def test_rate_dish(self, api_client, test_user_token):
+        """Test POST /api/dishes/{id}/rate"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        # Get a dish
+        response = api_client.get(f"{BASE_URL}/api/dishes")
+        dishes = response.json()["dishes"]
+        
+        if dishes:
+            dish_id = dishes[0]["id"]
+            
+            # Rate the dish
+            rating_data = {"score": 5}
+            response = api_client.post(
+                f"{BASE_URL}/api/dishes/{dish_id}/rate",
+                json=rating_data,
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200, f"Rate dish failed: {response.text}"
+            
+            data = response.json()
+            assert "score" in data
+            assert "average" in data
+            assert data["score"] == 5
+            assert isinstance(data["average"], (int, float))
+            print(f"✓ POST /api/dishes/{dish_id}/rate successful: score={data['score']}, avg={data['average']}")
+            
+            # Verify rating persisted - GET to check
+            response = api_client.get(
+                f"{BASE_URL}/api/dishes/{dish_id}/rating",
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert data["score"] == 5, "Rating not persisted"
+            print(f"✓ Rating persisted: score={data['score']}")
+
+    def test_get_user_rating(self, api_client, test_user_token):
+        """Test GET /api/dishes/{id}/rating"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        # Get a dish
+        response = api_client.get(f"{BASE_URL}/api/dishes")
+        dishes = response.json()["dishes"]
+        
+        if dishes:
+            dish_id = dishes[0]["id"]
+            
+            response = api_client.get(
+                f"{BASE_URL}/api/dishes/{dish_id}/rating",
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 200, f"GET rating failed: {response.text}"
+            
+            data = response.json()
+            assert "score" in data
+            assert isinstance(data["score"], int)
+            print(f"✓ GET /api/dishes/{dish_id}/rating successful: score={data['score']}")
+
+    def test_rate_dish_invalid_score(self, api_client, test_user_token):
+        """Test POST /api/dishes/{id}/rate with invalid score"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        # Get a dish
+        response = api_client.get(f"{BASE_URL}/api/dishes")
+        dishes = response.json()["dishes"]
+        
+        if dishes:
+            dish_id = dishes[0]["id"]
+            
+            # Try invalid score (>5)
+            rating_data = {"score": 10}
+            response = api_client.post(
+                f"{BASE_URL}/api/dishes/{dish_id}/rate",
+                json=rating_data,
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.status_code == 400, "Should return 400 for invalid score"
+            print(f"✓ Invalid score rejected correctly")
+
+
+class TestBadges:
+    """Badges endpoint tests - Phase 2"""
+
+    def test_get_badges(self, api_client, test_user_token):
+        """Test GET /api/badges"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        response = api_client.get(
+            f"{BASE_URL}/api/badges",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200, f"GET badges failed: {response.text}"
+        
+        data = response.json()
+        assert "badges" in data
+        assert "stats" in data
+        
+        # Verify badges structure
+        badges = data["badges"]
+        assert isinstance(badges, list)
+        
+        if badges:
+            badge = badges[0]
+            assert "id" in badge
+            assert "name" in badge
+            assert "description" in badge
+            assert "icon" in badge
+            assert "color" in badge
+            assert "earned" in badge
+            assert isinstance(badge["earned"], bool)
+        
+        # Verify stats structure
+        stats = data["stats"]
+        assert "submissions" in stats
+        assert "likes_given" in stats
+        assert "comments" in stats
+        assert "ratings" in stats
+        assert "countries_explored" in stats
+        
+        earned_count = sum(1 for b in badges if b["earned"])
+        unearned_count = sum(1 for b in badges if not b["earned"])
+        print(f"✓ GET /api/badges successful: {len(badges)} total badges ({earned_count} earned, {unearned_count} unearned)")
+
+
+class TestNotifications:
+    """Notifications endpoint tests - Phase 2"""
+
+    def test_get_notifications(self, api_client, test_user_token):
+        """Test GET /api/notifications"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        response = api_client.get(
+            f"{BASE_URL}/api/notifications",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200, f"GET notifications failed: {response.text}"
+        
+        data = response.json()
+        assert "notifications" in data
+        assert "unread_count" in data
+        assert isinstance(data["notifications"], list)
+        assert isinstance(data["unread_count"], int)
+        
+        # Verify notification structure if any exist
+        if data["notifications"]:
+            notif = data["notifications"][0]
+            assert "id" in notif
+            assert "title" in notif
+            assert "body" in notif
+            assert "type" in notif
+            assert "read" in notif
+            assert "created_at" in notif
+        
+        print(f"✓ GET /api/notifications successful: {len(data['notifications'])} notifications, {data['unread_count']} unread")
+
+    def test_mark_all_notifications_read(self, api_client, test_user_token):
+        """Test PUT /api/notifications/read-all"""
+        token, email = test_user_token
+        if not token:
+            pytest.skip("Test user token not available")
+        
+        response = api_client.put(
+            f"{BASE_URL}/api/notifications/read-all",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200, f"Mark all read failed: {response.text}"
+        
+        data = response.json()
+        assert data.get("read_all") == True
+        print(f"✓ PUT /api/notifications/read-all successful")
+        
+        # Verify unread count is now 0
+        response = api_client.get(
+            f"{BASE_URL}/api/notifications",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["unread_count"] == 0, "Unread count should be 0 after marking all read"
+        print(f"✓ Unread count verified: {data['unread_count']}")
+

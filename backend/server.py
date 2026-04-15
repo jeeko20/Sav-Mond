@@ -136,6 +136,19 @@ class ProfileUpdate(BaseModel):
     avatar_url: Optional[str] = None
 
 
+class CommentInput(BaseModel):
+    text: str
+
+
+class RatingInput(BaseModel):
+    score: int  # 1-5
+
+
+class PushTokenInput(BaseModel):
+    token: str
+    platform: str = "unknown"
+
+
 # === AUTH ENDPOINTS ===
 @api_router.post("/auth/register")
 async def register(input: RegisterInput):
@@ -378,6 +391,197 @@ async def update_profile(input: ProfileUpdate, user: dict = Depends(get_current_
     if "created_at" in updated and isinstance(updated["created_at"], datetime):
         updated["created_at"] = updated["created_at"].isoformat()
     return {"user": updated}
+
+
+# === COMMENTS ===
+@api_router.post("/dishes/{dish_id}/comments")
+async def add_comment(dish_id: str, input: CommentInput, user: dict = Depends(get_current_user)):
+    if not input.text.strip():
+        raise HTTPException(400, "Comment text required")
+    comment_id = str(uuid.uuid4())
+    doc = {
+        "id": comment_id,
+        "dish_id": dish_id,
+        "user_id": user["id"],
+        "user_name": user.get("name", ""),
+        "text": input.text.strip(),
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.comments.insert_one(doc)
+    doc.pop("_id", None)
+    serialize_doc(doc)
+    return {"comment": doc}
+
+
+@api_router.get("/dishes/{dish_id}/comments")
+async def list_comments(dish_id: str, skip: int = 0, limit: int = 50):
+    comments = await db.comments.find(
+        {"dish_id": dish_id}, {"_id": 0}
+    ).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    for c in comments:
+        serialize_doc(c)
+    total = await db.comments.count_documents({"dish_id": dish_id})
+    return {"comments": comments, "total": total}
+
+
+@api_router.delete("/comments/{comment_id}")
+async def delete_comment(comment_id: str, user: dict = Depends(get_current_user)):
+    comment = await db.comments.find_one({"id": comment_id})
+    if not comment:
+        raise HTTPException(404, "Comment not found")
+    if comment["user_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(403, "Not authorized")
+    await db.comments.delete_one({"id": comment_id})
+    return {"deleted": True}
+
+
+# === RATINGS ===
+@api_router.post("/dishes/{dish_id}/rate")
+async def rate_dish(dish_id: str, input: RatingInput, user: dict = Depends(get_current_user)):
+    if input.score < 1 or input.score > 5:
+        raise HTTPException(400, "Score must be 1-5")
+    existing = await db.ratings.find_one({"dish_id": dish_id, "user_id": user["id"]})
+    if existing:
+        await db.ratings.update_one(
+            {"dish_id": dish_id, "user_id": user["id"]},
+            {"$set": {"score": input.score, "updated_at": datetime.now(timezone.utc)}}
+        )
+    else:
+        await db.ratings.insert_one({
+            "dish_id": dish_id,
+            "user_id": user["id"],
+            "score": input.score,
+            "created_at": datetime.now(timezone.utc)
+        })
+    # Recalculate average rating
+    pipeline = [
+        {"$match": {"dish_id": dish_id}},
+        {"$group": {"_id": None, "avg": {"$avg": "$score"}, "count": {"$sum": 1}}}
+    ]
+    result = await db.ratings.aggregate(pipeline).to_list(1)
+    if result:
+        avg = round(result[0]["avg"], 1)
+        await db.dishes.update_one({"id": dish_id}, {"$set": {"rating": avg, "ratings_count": result[0]["count"]}})
+    return {"score": input.score, "average": avg if result else input.score}
+
+
+@api_router.get("/dishes/{dish_id}/rating")
+async def get_user_rating(dish_id: str, user: dict = Depends(get_current_user)):
+    existing = await db.ratings.find_one({"dish_id": dish_id, "user_id": user["id"]})
+    return {"score": existing["score"] if existing else 0}
+
+
+# === NOTIFICATIONS ===
+@api_router.post("/notifications/register")
+async def register_push_token(input: PushTokenInput, user: dict = Depends(get_current_user)):
+    await db.push_tokens.update_one(
+        {"user_id": user["id"]},
+        {"$set": {"token": input.token, "platform": input.platform, "updated_at": datetime.now(timezone.utc)}},
+        upsert=True
+    )
+    return {"registered": True}
+
+
+@api_router.get("/notifications")
+async def get_notifications(user: dict = Depends(get_current_user), skip: int = 0, limit: int = 30):
+    notifs = await db.notifications.find(
+        {"user_id": user["id"]}, {"_id": 0}
+    ).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    for n in notifs:
+        serialize_doc(n)
+    unread = await db.notifications.count_documents({"user_id": user["id"], "read": False})
+    return {"notifications": notifs, "unread_count": unread}
+
+
+@api_router.put("/notifications/{notif_id}/read")
+async def mark_notification_read(notif_id: str, user: dict = Depends(get_current_user)):
+    await db.notifications.update_one(
+        {"id": notif_id, "user_id": user["id"]},
+        {"$set": {"read": True}}
+    )
+    return {"read": True}
+
+
+@api_router.put("/notifications/read-all")
+async def mark_all_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many(
+        {"user_id": user["id"], "read": False},
+        {"$set": {"read": True}}
+    )
+    return {"read_all": True}
+
+
+# === BADGES ===
+@api_router.get("/badges")
+async def get_badges(user: dict = Depends(get_current_user)):
+    submissions = await db.submissions.count_documents({"user_id": user["id"]})
+    likes_given = await db.likes.count_documents({"user_id": user["id"]})
+    comments = await db.comments.count_documents({"user_id": user["id"]})
+    ratings = await db.ratings.count_documents({"user_id": user["id"]})
+    countries_explored = len(user.get("countries_explored", []))
+
+    badges = []
+    # Submission badges
+    if submissions >= 1:
+        badges.append({"id": "first_recipe", "name": "Premye Resèt", "description": "Soumèt premye resèt ou", "icon": "restaurant", "color": "#2EC4B6", "earned": True})
+    if submissions >= 5:
+        badges.append({"id": "recipe_lover", "name": "Amatè Resèt", "description": "Soumèt 5 resèt", "icon": "book", "color": "#FF6B35", "earned": True})
+    if submissions >= 15:
+        badges.append({"id": "chef", "name": "Chef Kwizin", "description": "Soumèt 15 resèt", "icon": "trophy", "color": "#FFD700", "earned": True})
+
+    # Like badges
+    if likes_given >= 5:
+        badges.append({"id": "taste_tester", "name": "Goute Manje", "description": "Like 5 plat", "icon": "heart", "color": "#E63946", "earned": True})
+    if likes_given >= 20:
+        badges.append({"id": "food_fan", "name": "Fan Manje", "description": "Like 20 plat", "icon": "heart-circle", "color": "#E63946", "earned": True})
+
+    # Comment badges
+    if comments >= 3:
+        badges.append({"id": "commenter", "name": "Komentatè", "description": "Kite 3 kòmantè", "icon": "chatbubble", "color": "#4A4A68", "earned": True})
+    if comments >= 10:
+        badges.append({"id": "critic", "name": "Kritik Kwizin", "description": "Kite 10 kòmantè", "icon": "chatbubbles", "color": "#FF6B35", "earned": True})
+
+    # Rating badges
+    if ratings >= 5:
+        badges.append({"id": "rater", "name": "Evalyatè", "description": "Evalye 5 plat", "icon": "star", "color": "#FFB703", "earned": True})
+
+    # Explorer badges
+    if countries_explored >= 3:
+        badges.append({"id": "traveler", "name": "Vwayajè", "description": "Eksplore 3 peyi", "icon": "airplane", "color": "#2EC4B6", "earned": True})
+    if countries_explored >= 5:
+        badges.append({"id": "world_explorer", "name": "Eksploratè Mond", "description": "Eksplore 5 peyi", "icon": "earth", "color": "#1A1A2E", "earned": True})
+
+    # Unearned badges (show next targets)
+    if submissions < 1:
+        badges.append({"id": "first_recipe", "name": "Premye Resèt", "description": "Soumèt premye resèt ou", "icon": "restaurant", "color": "#E5E0D8", "earned": False, "progress": f"{submissions}/1"})
+    if likes_given < 5:
+        badges.append({"id": "taste_tester", "name": "Goute Manje", "description": "Like 5 plat", "icon": "heart", "color": "#E5E0D8", "earned": False, "progress": f"{likes_given}/5"})
+    if comments < 3:
+        badges.append({"id": "commenter", "name": "Komentatè", "description": "Kite 3 kòmantè", "icon": "chatbubble", "color": "#E5E0D8", "earned": False, "progress": f"{comments}/3"})
+
+    return {
+        "badges": badges,
+        "stats": {
+            "submissions": submissions, "likes_given": likes_given,
+            "comments": comments, "ratings": ratings,
+            "countries_explored": countries_explored
+        }
+    }
+
+
+# Helper: create notification for a user
+async def create_notification(user_id: str, title: str, body: str, notif_type: str, data: dict = None):
+    notif = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "title": title,
+        "body": body,
+        "type": notif_type,
+        "data": data or {},
+        "read": False,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.notifications.insert_one(notif)
 
 
 # === SEED DATA ===
@@ -736,6 +940,11 @@ async def seed_data():
     await db.dishes.create_index("status")
     await db.likes.create_index([("user_id", 1), ("dish_id", 1)], unique=True)
     await db.submissions.create_index("user_id")
+    await db.comments.create_index("dish_id")
+    await db.comments.create_index("user_id")
+    await db.ratings.create_index([("user_id", 1), ("dish_id", 1)], unique=True)
+    await db.notifications.create_index([("user_id", 1), ("created_at", -1)])
+    await db.push_tokens.create_index("user_id", unique=True)
 
     logger.info("Seed data created successfully with %d dishes across 5 countries", len(dishes))
     write_test_credentials(admin_email, admin_password)
