@@ -47,8 +47,15 @@ SavèMond is a global culinary discovery mobile application focused on connectin
 - French (fr) and English (en) for dish content
 - User-selectable language preference
 
+## Phase 2 - Implemented
+1. **Commentaires**: CRUD complet sur les plats (ajouter, lister, supprimer)
+2. **Ratings**: Système d'étoiles 1-5 avec moyenne calculée dynamiquement
+3. **Notifications**: Panel de notifications avec compteur non-lus + mark all read
+4. **Mode offline**: Cache AsyncStorage pour les favoris avec bannière hors-ligne
+5. **Badges avancés**: 10 badges (soumission, likes, commentaires, ratings, exploration) avec progression
+6. **Navigation améliorée**: Tab bar avec safe area insets, bouton central (+) élevé, pas de chevauchement
+
 ## Future Phases
-- **Phase 2**: Comments, ratings, push notifications, offline mode, badges expansion
 - **Phase 3**: Premium subscription (RevenueCat), AI ingredient scan, unlimited collections
 - **Phase 4**: All 16 countries, interactive map, iOS/Android widgets, public API
 
